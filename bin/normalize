@@ -1,0 +1,51 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Normalizza la colonna telefono di un CSV e scrive due file:
+# gli accettati e gli scartati con il motivo.
+#
+#   bin/normalize lista.csv --colonna 3 --out ./risultato
+
+require 'csv'
+require 'optparse'
+require_relative '../lib/phone_list_normalizer'
+
+options = { column: 1, out: 'out' }
+parser = OptionParser.new do |o|
+  o.banner = 'Uso: bin/normalize FILE.csv [opzioni]'
+  o.on('--colonna N', Integer, 'colonna del telefono, 1-based (default 1)') { |v| options[:column] = v }
+  o.on('--out DIR', 'cartella di output (default ./out)') { |v| options[:out] = v }
+  o.on('-h', '--help') { puts o; exit }
+end
+parser.parse!
+
+input = ARGV.shift
+unless input && File.file?(input)
+  warn parser.banner
+  warn 'errore: file di input mancante o inesistente'
+  exit 1
+end
+
+index = options[:column] - 1
+values = CSV.read(input, headers: false).map { |row| row[index] }
+
+# L'intestazione si riconosce perche' nella colonna telefono non ha cifre.
+values.shift if values.first.to_s.count('0-9').zero? && values.size > 1
+
+report = PhoneListNormalizer::Normalizer.new.call(values)
+
+Dir.mkdir(options[:out]) unless Dir.exist?(options[:out])
+accepted_path = File.join(options[:out], 'accettati.csv')
+rejected_path = File.join(options[:out], 'scartati.csv')
+
+CSV.open(accepted_path, 'w') { |csv| report.accepted_rows.each { |row| csv << row } }
+CSV.open(rejected_path, 'w') { |csv| report.rejected_rows.each { |row| csv << row } }
+
+puts report.summary
+puts
+puts "accettati -> #{accepted_path}"
+puts "scartati  -> #{rejected_path}"
+
+# Exit code 1 se qualcosa e' stato scartato: utile in uno script o in cron,
+# dove un import silenziosamente parziale e' il problema da intercettare.
+exit(report.rejected.empty? ? 0 : 1)
