@@ -100,7 +100,7 @@ di import è proprio l'import silenziosamente parziale la cosa da intercettare.
 
 ```
 $ ruby test/phone_list_normalizer_test.rb
-24 runs, 74 assertions, 0 failures, 0 errors, 0 skips
+26 runs, 78 assertions, 0 failures, 0 errors, 0 skips
 ```
 
 Testato su Ruby 2.6. I test sono divisi in due gruppi: i formati che devono

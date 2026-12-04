@@ -32,7 +32,9 @@ module PhoneListNormalizer
   EXTENSION = /\b(?:int(?:erno)?|ext)\b\.?\s*\d{1,5}/i.freeze
 
   # Separatori usati quando in un solo campo finiscono piu' numeri.
-  CANDIDATE_SEPARATORS = %r{[/;,]|\se\s}i.freeze
+  # Lo spazio e' compreso: "3471234567 3489876543" sono due numeri, non uno
+  # lungo venti cifre.
+  CANDIDATE_SEPARATORS = %r{[/;,]|\s+}.freeze
 
   REASONS = {
     blank: 'valore vuoto',
@@ -82,7 +84,10 @@ module PhoneListNormalizer
       digits = cleaned.gsub(/\D/, '')
       return reject(raw, :no_digits) if digits.empty?
 
-      national = strip_country_code(digits, international: international?(cleaned, digits))
+      international = international?(cleaned, digits)
+      digits = digits.sub(/\A00/, '')
+
+      national = strip_country_code(digits, international: international)
       return reject(raw, :unsupported_country, "+#{digits[0, 4]}...") if national.nil?
 
       classify(raw, national)
@@ -116,9 +121,8 @@ module PhoneListNormalizer
     end
 
     # Restituisce la parte nazionale, oppure nil se il numero e' estero.
+    # Riceve le cifre senza l'eventuale "00" iniziale.
     def strip_country_code(digits, international:)
-      digits = digits.sub(/\A00/, '')
-
       if international
         return nil unless digits.start_with?(@country_code)
 

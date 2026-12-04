@@ -85,9 +85,23 @@ class NormalizeOneTest < Minitest::Test
     assert_includes result.detail, '3489876543'
   end
 
+  # Separati solo da uno spazio: senza questo controllo le cifre si
+  # concatenerebbero e il valore verrebbe scartato come "troppo lungo",
+  # dando un motivo sbagliato a chi deve correggere la lista.
+  def test_due_numeri_separati_da_uno_spazio
+    result = @n.normalize('3471234567 3489876543')
+    assert_equal :multiple_numbers, result.reason
+    assert_includes result.detail, '3489876543'
+  end
+
   def test_numero_estero
     assert_equal :unsupported_country, reason('+33 612345678')
     assert_equal :unsupported_country, reason('0044 7700900123')
+  end
+
+  # Il dettaglio mostra il prefisso del paese, non lo zero-zero di uscita.
+  def test_il_dettaglio_del_numero_estero_mostra_il_prefisso
+    assert_equal '+3361...', @n.normalize('0033 612345678').detail
   end
 
   def test_prefisso_nazionale_non_valido
